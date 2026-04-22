@@ -144,8 +144,6 @@ import {
   ChatDotRound,
   Plus,
   Delete,
-  User,
-  Cpu,
   Loading,
   Link
 } from '@element-plus/icons-vue'
@@ -176,9 +174,6 @@ const messageList = ref<ChatMessage[]>([])
 // 输入相关
 const inputMessage = ref('')
 const isSending = ref(false)
-
-// 暴露枚举供模板使用
-const MessageRole = MessageRole
 
 // 格式化时间
 const formatTime = (time: string): string => {
