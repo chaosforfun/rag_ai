@@ -4,7 +4,6 @@ import com.ragai.config.MilvusConfig;
 import io.milvus.client.MilvusServiceClient;
 import io.milvus.common.clientenum.ConsistencyLevelEnum;
 import io.milvus.grpc.DataType;
-import io.milvus.grpc.GetLoadStateResponse;
 import io.milvus.grpc.MutationResult;
 import io.milvus.grpc.SearchResults;
 import io.milvus.param.*;
@@ -19,6 +18,7 @@ import org.springframework.ai.ollama.OllamaEmbeddingModel;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 向量存储服务
@@ -133,19 +133,16 @@ public class VectorService {
                 
                 log.info("Milvus集合初始化完成: {}", collectionName);
             } else {
-                // 检查集合是否已加载
-                R<GetLoadStateResponse> loadState = milvusClient.getLoadState(
-                    GetLoadStateParam.newBuilder()
-                        .withCollectionName(collectionName)
-                        .build()
-                );
-                
-                if (loadState.getData().getState() != GetLoadStateResponse.LoadState.Loaded) {
+                // 集合已存在，尝试加载到内存（如果已加载则忽略）
+                try {
                     milvusClient.loadCollection(
                         LoadCollectionParam.newBuilder()
                             .withCollectionName(collectionName)
                             .build()
                     );
+                } catch (Exception e) {
+                    // 忽略已加载的错误
+                    log.debug("集合可能已加载: {}", e.getMessage());
                 }
                 
                 log.info("Milvus集合已存在: {}", collectionName);
@@ -158,16 +155,33 @@ public class VectorService {
 
     /**
      * 将文本转换为向量
+     * OllamaEmbeddingModel.embed 返回 float[]，需要转换为 List<Double>
+     * 注意：Java的Arrays.stream不支持float[]，需要手动转换
      */
     public List<Double> embed(String text) {
-        return embeddingModel.embed(text);
+        float[] floatArray = embeddingModel.embed(text);
+        List<Double> doubleList = new ArrayList<>(floatArray.length);
+        for (float f : floatArray) {
+            doubleList.add((double) f);
+        }
+        return doubleList;
     }
 
     /**
      * 批量将文本转换为向量
+     * OllamaEmbeddingModel.embed 返回 List<float[]>，需要转换为 List<List<Double>>
      */
     public List<List<Double>> embedBatch(List<String> texts) {
-        return embeddingModel.embed(texts);
+        List<float[]> floatArrayList = embeddingModel.embed(texts);
+        List<List<Double>> result = new ArrayList<>(floatArrayList.size());
+        for (float[] floatArray : floatArrayList) {
+            List<Double> doubleList = new ArrayList<>(floatArray.length);
+            for (float f : floatArray) {
+                doubleList.add((double) f);
+            }
+            result.add(doubleList);
+        }
+        return result;
     }
 
     /**
@@ -254,11 +268,12 @@ public class VectorService {
             }
             
             // 搜索
+            List<String> outFields = Arrays.asList(FIELD_ID, FIELD_DOCUMENT_ID, FIELD_CHUNK_INDEX, FIELD_CONTENT);
             SearchParam searchParam = SearchParam.newBuilder()
                 .withCollectionName(collectionName)
                 .withConsistencyLevel(ConsistencyLevelEnum.BOUNDED)
                 .withMetricType(MetricType.COSINE)
-                .withOutFields(FIELD_ID, FIELD_DOCUMENT_ID, FIELD_CHUNK_INDEX, FIELD_CONTENT)
+                .withOutFields(outFields)
                 .withTopK(topK)
                 .withVectors(Collections.singletonList(floatVector))
                 .withVectorFieldName(FIELD_VECTOR)
