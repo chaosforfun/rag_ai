@@ -19,6 +19,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.ollama.api.OllamaOptions;
@@ -280,14 +281,14 @@ public class ChatService {
                 ollamaApi,
                 OllamaOptions.builder()
                     .withModel(ollamaConfig.getModel())
-                    .withTemperature(ollamaConfig.getTemperature())
+                    .withTemperature((float) ollamaConfig.getTemperature())
                     .withNumPredict(ollamaConfig.getMaxTokens())
                     .build()
             );
             
-            ChatResponse response = chatModel.call(org.springframework.ai.chat.prompt.Prompt.of(messages));
+            ChatResponse response = chatModel.call(new Prompt(messages));
             
-            String answer = response.getResult().getOutput().getText();
+            String answer = response.getResult().getOutput().getContent();
             log.info("LLM回答生成完成，长度: {}", answer.length());
             
             return answer;
