@@ -10,7 +10,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/rag_ai?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
@@ -63,6 +63,12 @@ ai:
     generation:
       temperature: ${OLLAMA_TEMPERATURE:0.7}
       max-tokens: ${OLLAMA_MAX_TOKENS:2048}
+
+# Mock模式配置
+# 当没有实际LLM服务时，启用mock模式进行流程测试
+app:
+  mock:
+    enabled: ${APP_MOCK_ENABLED:true}
 
 # 日志配置
 logging:
